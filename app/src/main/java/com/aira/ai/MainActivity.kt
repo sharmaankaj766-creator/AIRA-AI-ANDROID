@@ -1,237 +1,319 @@
+
 package com.aira.ai
 
+import android.Manifest
 import android.app.Activity
-import android.os.Bundle
+import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
-import android.view.animation.Animation
-import android.view.animation.ScaleAnimation
 import android.widget.*
-import android.app.AlertDialog
-import android.provider.AlarmClock
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+class MainActivity : Activity() {
 
-    private lateinit var status: TextView
-    private lateinit var notes: EditText
-    private var tts: TextToSpeech? = null
+    private lateinit var root: LinearLayout
+    private lateinit var tts: TextToSpeech
+    private lateinit var statusText: TextView
+    private lateinit var commandInput: EditText
+
     private var muted = false
-    private var listening = false
+    private val micRequest = 101
+    private val speechRequest = 102
 
-    private val blue = Color.rgb(35, 190, 255)
-    private val purple = Color.rgb(160, 90, 255)
-    private val dark = Color.rgb(5, 9, 28)
+    private val navy = Color.rgb(3, 10, 31)
+    private val blue = Color.rgb(0, 170, 255)
+    private val purple = Color.rgb(145, 65, 255)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        tts = TextToSpeech(this, this)
-        buildInterface()
-    }
-
-    override fun onInit(result: Int) {
-        if (result == TextToSpeech.SUCCESS) {
-            tts?.language = Locale("hi", "IN")
+        tts = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                tts.language = Locale("hi", "IN")
+            }
         }
+
+        createInterface()
     }
 
-    private fun rounded(color: Int, radius: Float): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = radius
-            setStroke(2, blue)
-        }
-    }
-
-    private fun buildInterface() {
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.gravity = Gravity.CENTER_HORIZONTAL
-        root.setPadding(20, 25, 20, 20)
-
-        val background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(dark, Color.rgb(20, 12, 55), dark)
-        )
-        root.background = background
+    private fun createInterface() {
 
         val scroll = ScrollView(this)
-        val content = LinearLayout(this)
-        content.orientation = LinearLayout.VERTICAL
-        content.gravity = Gravity.CENTER_HORIZONTAL
-        content.setPadding(0, 5, 0, 20)
+        scroll.setBackgroundColor(navy)
 
-        val title = TextView(this)
-        title.text = "A I R A   A I"
-        title.textSize = 32f
-        title.setTextColor(blue)
-        title.typeface = Typeface.DEFAULT_BOLD
-        title.gravity = Gravity.CENTER
-        content.addView(title)
+        root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setPadding(16, 18, 16, 24)
 
-        val subtitle = TextView(this)
-        subtitle.text = "YOUR PERSONAL AI ASSISTANT"
-        subtitle.textSize = 12f
-        subtitle.setTextColor(Color.LTGRAY)
-        subtitle.gravity = Gravity.CENTER
-        content.addView(subtitle)
+        scroll.addView(root)
+        setContentView(scroll)
 
-        val avatar = TextView(this)
-        avatar.text = "✧"
-        avatar.textSize = 105f
-        avatar.gravity = Gravity.CENTER
-        avatar.setTextColor(blue)
-        avatar.background = rounded(Color.rgb(18, 25, 65), 180f)
+        // HEADER
+        val header = LinearLayout(this)
+        header.gravity = Gravity.CENTER_VERTICAL
+        header.orientation = LinearLayout.HORIZONTAL
 
-        val avatarParams = LinearLayout.LayoutParams(230, 230)
-        avatarParams.setMargins(0, 30, 0, 20)
-        content.addView(avatar, avatarParams)
+        val logo = TextView(this)
+        logo.text = "Ⓐ"
+        logo.textSize = 34f
+        logo.setTextColor(blue)
+        logo.gravity = Gravity.CENTER
+        header.addView(logo, LinearLayout.LayoutParams(55, 60))
 
-        val pulse = ScaleAnimation(
-            0.94f, 1.06f, 0.94f, 1.06f,
-            Animation.RELATIVE_TO_SELF, 0.5f,
-            Animation.RELATIVE_TO_SELF, 0.5f
+        val titleBox = LinearLayout(this)
+        titleBox.orientation = LinearLayout.VERTICAL
+
+        val title = makeText("AIRA AI", 30f, Color.WHITE, true)
+        val subtitle = makeText(
+            "YOUR PERSONAL AI ASSISTANT",
+            11f, blue, true
         )
-        pulse.duration = 900
-        pulse.repeatMode = Animation.REVERSE
-        pulse.repeatCount = Animation.INFINITE
-        avatar.startAnimation(pulse)
 
-        status = TextView(this)
-        status.text = "नमस्ते! मैं AIRA हूँ।\nआपकी AI असिस्टेंट।"
-        status.textSize = 19f
-        status.setTextColor(Color.WHITE)
-        status.gravity = Gravity.CENTER
-        status.setPadding(5, 15, 5, 20)
-        content.addView(status)
+        titleBox.addView(title)
+        titleBox.addView(subtitle)
 
-        val listeningLabel = TextView(this)
-        listeningLabel.text = "●  AIRA READY"
-        listeningLabel.textSize = 15f
-        listeningLabel.setTextColor(blue)
-        listeningLabel.gravity = Gravity.CENTER
-        content.addView(listeningLabel)
+        header.addView(titleBox,
+            LinearLayout.LayoutParams(0, -2, 1f))
 
-        notes = EditText(this)
-        notes.hint = "अपना संदेश या आदेश लिखें..."
-        notes.setTextColor(Color.WHITE)
-        notes.setHintTextColor(Color.GRAY)
-        notes.setPadding(18, 14, 18, 14)
-        notes.background = rounded(Color.rgb(20, 25, 55), 24f)
-
-        val noteParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        noteParams.setMargins(0, 25, 0, 12)
-        content.addView(notes, noteParams)
-
-        addButton(content, "➤  SEND COMMAND") {
-            command(notes.text.toString())
-        }
-
-        addButton(content, "🎤  START LISTENING") {
-            startListening()
-        }
-
-        val row1 = LinearLayout(this)
-        row1.gravity = Gravity.CENTER
-        addButton(row1, "■  STOP") {
-            stopListening()
-        }
-        addButton(row1, "🔇  MUTE / UNMUTE") {
-            muted = !muted
-            status.text = if (muted) "आवाज़ बंद है।" else "आवाज़ चालू है।"
-            if (!muted) speak("आवाज़ चालू है")
-            if (muted) tts?.stop()
-        }
-        content.addView(row1)
-
-        val quickTitle = TextView(this)
-        quickTitle.text = "\nQUICK ACCESS"
-        quickTitle.textSize = 16f
-        quickTitle.setTextColor(blue)
-        quickTitle.gravity = Gravity.CENTER
-        quickTitle.setPadding(0, 18, 0, 12)
-        content.addView(quickTitle)
-
-        val row2 = LinearLayout(this)
-        row2.gravity = Gravity.CENTER
-        addButton(row2, "🌤 Weather") {
-            status.text = "मौसम की जानकारी के लिए इंटरनेट सेवा जोड़नी होगी।"
-        }
-        addButton(row2, "⏰ Alarm") {
-            openAlarm()
-        }
-        content.addView(row2)
-
-        val row3 = LinearLayout(this)
-        row3.gravity = Gravity.CENTER
-        addButton(row3, "🧮 Calculator") {
-            openCalculator()
-        }
-        addButton(row3, "📝 Save Note") {
-            saveNote()
-        }
-        content.addView(row3)
-
-        addButton(content, "⚙ SETTINGS") {
+        val settings = makeButton("⚙", purple) {
             showSettings()
         }
+        header.addView(settings, LinearLayout.LayoutParams(55, 55))
 
-        val footer = TextView(this)
-        footer.text = "\nAIRA AI  •  FUTURE ASSISTANT"
-        footer.textSize = 11f
-        footer.setTextColor(Color.GRAY)
-        footer.gravity = Gravity.CENTER
-        content.addView(footer)
+        root.addView(header)
 
-        scroll.addView(content)
-        root.addView(
-            scroll,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
+        // AVATAR SECTION
+        val avatarCard = makeCard()
+
+        val avatar = makeText("✧", 100f, blue, true)
+        avatar.gravity = Gravity.CENTER
+        avatarCard.addView(avatar,
+            LinearLayout.LayoutParams(-1, 190))
+
+        val avatarName = makeText(
+            "AIRA AI",
+            23f, Color.WHITE, true
         )
+        avatarName.gravity = Gravity.CENTER
+        avatarCard.addView(avatarName)
 
-        setContentView(root)
+        val greeting = makeText(
+            "नमस्ते! मैं AIRA AI हूँ।\nआपका क्या आदेश है?",
+            18f, Color.WHITE, true
+        )
+        greeting.gravity = Gravity.CENTER
+        avatarCard.addView(greeting)
+
+        root.addView(avatarCard)
+
+        // WEATHER PANEL
+        val weather = makeCard()
+        val weatherText = makeText(
+            "☀  मौसम की जानकारी\nइंटरनेट सेवा जोड़ने के बाद उपलब्ध होगी।",
+            16f, Color.WHITE, true
+        )
+        weatherText.gravity = Gravity.CENTER
+        weather.addView(weatherText)
+        root.addView(weather)
+
+        // MICROPHONE PANEL
+        val micCard = makeCard()
+
+        val micIcon = makeText("🎙", 65f, blue, true)
+        micIcon.gravity = Gravity.CENTER
+        micCard.addView(micIcon,
+            LinearLayout.LayoutParams(-1, 90))
+
+        statusText = makeText(
+            "AIRA READY",
+            25f, Color.rgb(0, 255, 120), true
+        )
+        statusText.gravity = Gravity.CENTER
+        micCard.addView(statusText)
+
+        val instruction = makeText(
+            "अपना संदेश या आदेश लिखें...",
+            16f, Color.WHITE, false
+        )
+        instruction.gravity = Gravity.CENTER
+        micCard.addView(instruction)
+
+        commandInput = EditText(this)
+        commandInput.hint = "यहाँ अपना आदेश लिखें..."
+        commandInput.setHintTextColor(Color.LTGRAY)
+        commandInput.setTextColor(Color.WHITE)
+        commandInput.setSingleLine(true)
+        commandInput.setPadding(14, 8, 14, 8)
+        commandInput.background = rounded(blue, 2, 18)
+
+        val inputParams = LinearLayout.LayoutParams(-1, 52)
+        inputParams.setMargins(0, 16, 0, 8)
+        micCard.addView(commandInput, inputParams)
+
+        val sendButton = makeButton("SEND", blue) {
+            handleCommand(commandInput.text.toString())
+            commandInput.setText("")
+        }
+        micCard.addView(sendButton)
+
+        root.addView(micCard)
+
+        // STOP AND MUTE
+        val controls = LinearLayout(this)
+        controls.orientation = LinearLayout.HORIZONTAL
+
+        val stop = makeButton("■  STOP", Color.RED) {
+            tts.stop()
+            statusText.text = "AIRA READY"
+        }
+
+        val mute = makeButton("♪  MUTE", purple) {
+            muted = !muted
+            if (muted) {
+                tts.stop()
+                itText(mute, "♪  UNMUTE")
+            } else {
+                itText(mute, "♪  MUTE")
+            }
+        }
+
+        controls.addView(stop,
+            LinearLayout.LayoutParams(0, 55, 1f))
+        controls.addView(mute,
+            LinearLayout.LayoutParams(0, 55, 1f))
+
+        root.addView(controls)
+
+        // QUICK ACCESS
+        val quickTitle = makeText(
+            "QUICK ACCESS",
+            23f, blue, true
+        )
+        quickTitle.gravity = Gravity.CENTER
+
+        val quickParams = LinearLayout.LayoutParams(-1, 55)
+        quickParams.setMargins(0, 18, 0, 5)
+        root.addView(quickTitle, quickParams)
+
+        val row1 = LinearLayout(this)
+        row1.orientation = LinearLayout.HORIZONTAL
+
+        addQuick(row1, "▶\nYouTube") { openYouTube() }
+        addQuick(row1, "☘\nWhatsApp") { openApp("com.whatsapp") }
+        addQuick(row1, "📷\nCamera") { openCamera() }
+
+        root.addView(row1)
+
+        val row2 = LinearLayout(this)
+        row2.orientation = LinearLayout.HORIZONTAL
+
+        addQuick(row2, "☎\nCalling") { openCalling() }
+        addQuick(row2, "▦\nCalculator") { openCalculator() }
+        addQuick(row2, "⚙\nSettings") { showSettings() }
+
+        root.addView(row2)
+
+        val footer = makeText(
+            "AIRA AI FUTURE ASSISTANT",
+            19f, purple, true
+        )
+        footer.gravity = Gravity.CENTER
+
+        val footerParams = LinearLayout.LayoutParams(-1, 65)
+        footerParams.setMargins(0, 20, 0, 0)
+        root.addView(footer, footerParams)
     }
 
-    private fun addButton(
-        parent: LinearLayout,
+    private fun makeText(
+        value: String,
+        size: Float,
+        color: Int,
+        bold: Boolean
+    ): TextView {
+        val view = TextView(this)
+        view.text = value
+        view.textSize = size
+        view.setTextColor(color)
+        if (bold) view.setTypeface(null, Typeface.BOLD)
+        view.setPadding(5, 8, 5, 8)
+        return view
+    }
+
+    private fun makeCard(): LinearLayout {
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.gravity = Gravity.CENTER
+        card.setPadding(14, 14, 14, 14)
+        card.background = rounded(blue, 2, 24)
+
+        val params = LinearLayout.LayoutParams(-1, -2)
+        params.setMargins(0, 16, 0, 8)
+        root.addView(card, params)
+
+        return card
+    }
+
+    private fun rounded(color: Int, stroke: Int, radius: Int)
+        : GradientDrawable {
+        val shape = GradientDrawable()
+        shape.setColor(Color.rgb(5, 18, 48))
+        shape.cornerRadius = radius.toFloat()
+        shape.setStroke(stroke, color)
+        return shape
+    }
+
+    private fun makeButton(
+        label: String,
+        color: Int,
+        action: (View) -> Unit
+    ): Button {
+        val button = Button(this)
+        button.text = label
+        button.textSize = 14f
+        button.setTextColor(Color.WHITE)
+        button.background = rounded(color, 2, 28)
+        button.setOnClickListener { action(it) }
+        return button
+    }
+
+    private fun itText(button: Button, value: String) {
+        button.text = value
+    }
+
+    private fun addQuick(
+        row: LinearLayout,
         label: String,
         action: () -> Unit
     ) {
-        val button = Button(this)
-        button.text = label
-        button.textSize = 13f
-        button.setTextColor(Color.WHITE)
-        button.background = rounded(Color.rgb(23, 35, 78), 25f)
-        button.setOnClickListener { action() }
-
-        val params = LinearLayout.LayoutParams(
-            0,
-            55,
-            1f
-        )
-        params.setMargins(5, 6, 5, 6)
-        parent.addView(button, params)
+        val button = makeButton(label, blue) { action() }
+        val params = LinearLayout.LayoutParams(0, 90, 1f)
+        params.setMargins(3, 5, 3, 5)
+        row.addView(button, params)
     }
 
     private fun startListening() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                micRequest
+            )
+            return
+        }
+
         try {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            val intent = Intent(
+                RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+            )
             intent.putExtra(
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
@@ -244,12 +326,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 RecognizerIntent.EXTRA_PROMPT,
                 "AIRA को अपना आदेश बोलें"
             )
-            listening = true
-            status.text = "🎤 सुन रही हूँ..."
-            startActivityForResult(intent, 101)
+
+            statusText.text = "LISTENING..."
+            startActivityForResult(intent, speechRequest)
+
         } catch (e: Exception) {
-            listening = false
-            status.text = "Voice service उपलब्ध नहीं है।"
+            statusText.text = "VOICE SERVICE NOT AVAILABLE"
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(
+            requestCode, permissions, grantResults
+        )
+
+        if (requestCode == micRequest &&
+            grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        ) {
+            startListening()
         }
     }
 
@@ -260,116 +359,114 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
 
-        if (requestCode == 101) {
-            listening = false
+        if (requestCode == speechRequest &&
+            resultCode == RESULT_OK
+        ) {
+            val words = data?.getStringArrayListExtra(
+                RecognizerIntent.EXTRA_RESULTS
+            )
+            val command = words?.firstOrNull() ?: ""
 
-            if (resultCode == RESULT_OK) {
-                val result = data?.getStringArrayListExtra(
-                    RecognizerIntent.EXTRA_RESULTS
-                )
-                result?.firstOrNull()?.let {
-                    notes.setText(it)
-                    command(it)
-                }
-            } else {
-                status.text = "सुनना बंद हुआ।"
-            }
+            commandInput.setText(command)
+            handleCommand(command)
         }
+
+        statusText.text = "AIRA READY"
     }
 
-    private fun stopListening() {
-        listening = false
-        status.text = "AIRA रुक गई है।"
-        tts?.stop()
-    }
+    private fun handleCommand(command: String) {
+        val text = command.lowercase(Locale.ROOT)
 
-    private fun speak(message: String) {
-        if (!muted) {
-            tts?.speak(
-                message,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "AIRA_SPEECH"
+        when {
+            text.contains("youtube") ||
+            text.contains("यूट्यूब") -> openYouTube()
+
+            text.contains("whatsapp") ||
+            text.contains("व्हाट्सएप") -> openApp("com.whatsapp")
+
+            text.contains("camera") ||
+            text.contains("कैमरा") -> openCamera()
+
+            text.contains("call") ||
+            text.contains("कॉल") ||
+            text.contains("फोन") -> openCalling()
+
+            text.contains("calculator") ||
+            text.contains("कैलकुलेटर") -> openCalculator()
+
+            text.contains("time") ||
+            text.contains("समय") -> {
+                val time = java.text.SimpleDateFormat(
+                    "hh:mm a", Locale.getDefault()
+                ).format(java.util.Date())
+                speak("अभी समय है $time")
+            }
+
+            text.contains("date") ||
+            text.contains("तारीख") -> {
+                val date = java.text.SimpleDateFormat(
+                    "dd MMMM yyyy", Locale("hi", "IN")
+                ).format(java.util.Date())
+                speak("आज की तारीख $date है")
+            }
+
+            text.isNotBlank() -> speak(
+                "आपका आदेश मिला। इस कमांड के लिए AI सेवा जोड़नी होगी।"
             )
         }
     }
 
-    private fun command(text: String) {
-        val cmd = text.lowercase(Locale.ROOT).trim()
-
-        if (cmd.isEmpty()) {
-            status.text = "कृपया कोई आदेश लिखें या बोलें।"
-            return
-        }
-
-        status.text = "आपका आदेश: $text"
-
-        when {
-            cmd.contains("youtube") -> {
-                openApp("com.google.android.youtube", "YouTube")
-            }
-
-            cmd.contains("google") -> {
-                val intent = Intent(Intent.ACTION_WEB_SEARCH)
-                intent.putExtra("query", text)
-                startActivity(intent)
-            }
-
-            cmd.contains("time") ||
-            cmd.contains("समय") ||
-            cmd.contains("टाइम") -> {
-                val time = SimpleDateFormat(
-                    "hh:mm a",
-                    Locale.getDefault()
-                ).format(Date())
-                status.text = "अभी समय है $time"
-                speak("अभी समय है $time")
-            }
-
-            cmd.contains("date") ||
-            cmd.contains("तारीख") -> {
-                val date = SimpleDateFormat(
-                    "dd MMMM yyyy",
-                    Locale("hi", "IN")
-                ).format(Date())
-                status.text = "आज की तारीख $date है।"
-                speak("आज की तारीख $date है")
-            }
-
-            cmd.contains("alarm") ||
-            cmd.contains("अलार्म") -> {
-                openAlarm()
-            }
-
-            cmd.contains("calculator") ||
-            cmd.contains("कैलकुलेटर") -> {
-                openCalculator()
-            }
-
-            else -> {
-                status.text = "आदेश प्राप्त हुआ: $text\nAI Brain जोड़ने पर मैं इसका जवाब दे सकूँगी।"
-                speak("आपका आदेश प्राप्त हुआ")
-            }
+    private fun speak(message: String) {
+        statusText.text = "AIRA SPEAKING..."
+        if (!muted) {
+            tts.speak(
+                message,
+                TextToSpeech.QUEUE_FLUSH,
+                null,
+                "AIRA"
+            )
         }
     }
 
-    private fun openApp(packageName: String, appName: String) {
-        val launch = packageManager.getLaunchIntentForPackage(packageName)
-        if (launch != null) {
-            startActivity(launch)
-        } else {
-            status.text = "$appName फोन में उपलब्ध नहीं है।"
-        }
-    }
-
-    private fun openAlarm() {
-        try {
-            val intent = Intent(AlarmClock.ACTION_SET_ALARM)
-            intent.putExtra(AlarmClock.EXTRA_MESSAGE, "AIRA AI Alarm")
+    private fun openYouTube() {
+        val intent = packageManager.getLaunchIntentForPackage(
+            "com.google.android.youtube"
+        )
+        if (intent != null) {
             startActivity(intent)
-        } catch (e: Exception) {
-            status.text = "Alarm ऐप उपलब्ध नहीं है।"
+        } else {
+            startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://www.youtube.com")
+                )
+            )
         }
+    }
+
+    private fun openApp(packageName: String) {
+        val intent = packageManager.getLaunchIntentForPackage(
+            packageName
+        )
+        if (intent != null) {
+            startActivity(intent)
+        } else {
+            speak("यह ऐप फोन में इंस्टॉल नहीं है।")
+        }
+    }
+
+    private fun openCamera() {
+        try {
+            startActivity(Intent("android.media.action.IMAGE_CAPTURE"))
+        } catch (e: Exception) {
+            speak("कैमरा उपलब्ध नहीं है।")
+        }
+    }
+
+    private fun openCalling() {
+        startActivity(
+            Intent(Intent.ACTION_DIAL, Uri.parse("tel:"))
+        )
     }
 
     private fun openCalculator() {
@@ -378,29 +475,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             intent.addCategory(Intent.CATEGORY_APP_CALCULATOR)
             startActivity(intent)
         } catch (e: Exception) {
-            status.text = "Calculator ऐप उपलब्ध नहीं है।"
+            speak("कैलकुलेटर ऐप नहीं मिला।")
         }
-    }
-
-    private fun saveNote() {
-        val note = notes.text.toString().trim()
-        if (note.isEmpty()) {
-            status.text = "पहले नोट लिखें।"
-            return
-        }
-
-        val prefs = getSharedPreferences("AIRA_NOTES", MODE_PRIVATE)
-        prefs.edit().putString("latest_note", note).apply()
-        status.text = "आपका नोट फोन में सेव हो गया।"
-        speak("आपका नोट सेव हो गया")
     }
 
     private fun showSettings() {
         val options = arrayOf(
-            "AI Brain",
+            "AI Brain - Gemini / Groq",
             "Voice Options",
-            "Language",
-            "Microphone",
+            "Language - Hindi / English",
             "Background Listening",
             "Battery Saving"
         )
@@ -409,22 +492,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setTitle("AIRA AI SETTINGS")
             .setItems(options) { _, which ->
                 val message = when (which) {
-                    0 -> "AI Brain जोड़ने के लिए API setup चाहिए।"
-                    1 -> "अभी फोन की Text-to-Speech आवाज़ उपलब्ध है।"
-                    2 -> "अभी हिंदी Voice Recognition चुना गया है।"
-                    3 -> "Microphone की अनुमति Android Settings से दें।"
-                    4 -> "Background Listening अलग सेवा से बनेगा।"
-                    else -> "Battery Saving विकल्प अगले चरण में बनेगा।"
+                    0 -> "AI Brain सेवा अभी जोड़नी बाकी है।"
+                    1 -> "Voice Options अभी जोड़ने बाकी हैं।"
+                    2 -> "Hindi और English voice recognition उपलब्ध है।"
+                    3 -> "Background Listening सेवा अभी उपलब्ध नहीं है।"
+                    else -> "Battery Saving विकल्प अभी तैयार नहीं है।"
                 }
-                status.text = message
+                speak(message)
             }
             .setNegativeButton("CLOSE", null)
             .show()
     }
 
     override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
+        if (::tts.isInitialized) {
+            tts.stop()
+            tts.shutdown()
+        }
         super.onDestroy()
     }
 }
