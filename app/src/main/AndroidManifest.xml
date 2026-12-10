@@ -17,6 +17,8 @@
     <application
         android:allowBackup="true"
         android:label="AIRA AI"
+        android:usesCleartextTraffic="false"
+        
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
