@@ -703,5 +703,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "hh:mm a",
             Locale.getDefault()
         ).format(Date())
+                val date = SimpleDateFormat(
+            "dd MMMM yyyy",
+            Locale.getDefault()
+        ).format(Date())
+
+        speak("अभी समय है $time और आज तारीख है $date")
+    }
+}
 
   
