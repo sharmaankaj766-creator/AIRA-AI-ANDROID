@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "399995300140",
+    "project_id": "aira-ai-d8489",
+    "storage_bucket": "aira-ai-d8489.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:399995300140:android:9433ac3fe80d4582a8a489",
+        "android_client_info": {
+          "package_name": "com.aira.ai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBJSKgdZQt7HNr3j3ke8AF-vAQLke--LKE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
